@@ -1391,6 +1391,16 @@ body.stkmode .stk:hover:not(.sel){outline-color:var(--line2)}
 .shgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
 .stkb{min-width:0;min-height:0;overflow:visible}
 .stkb img{position:absolute;left:4px;top:4px;width:calc(100% - 8px);height:calc(100% - 8px);max-width:none;max-height:none;object-fit:contain}
+
+/* to-do text: press to fix it in place */
+.row .tx{cursor:text;padding:3px 6px;margin:-3px -6px;border-radius:6px;transition:background .12s var(--out)}
+.row .tx:hover{background:var(--fill2)}
+.row .tx:focus-visible{outline:2px solid var(--lc);outline-offset:1px}
+.row .txe{flex:1 1 auto;min-width:0;padding:3px 0;margin:-3px 0;border:0;border-bottom:1.5px solid var(--lc);border-radius:0;background:transparent;color:var(--ink);font:inherit;font-size:var(--f-m);font-weight:700;outline:0}
+@media (max-width:720px){.row .txe{font-size:16px}}
+/* show day reads apart from submission deadlines */
+.bar.due.show,.unsched .bar.due.show{background:#7a5fc7}
+.lgdue.lgshow{background:#7a5fc7}
 </style>
 </head>
 <body>
@@ -1843,9 +1853,9 @@ function rowHtml(it,overdue){
   var k=esc(it.key),r=it.sid?findSong(it.sid):null,id='ck-'+(overdue?'o-':'')+k;
   return '<div class="row'+(it.done?' isdone':'')+(ui.deferKey===it.key?' dopen':'')+'" data-key="'+k+'">'+
     (overdue?'':'<button class="grip" draggable="true" data-key="'+k+'" aria-label="'+esc(it.text)+' 순서 바꾸기. 끌거나 위아래 화살표 키">'+GRIP+'</button>')+
-    '<input type="checkbox" id="'+id+'" data-c="tg" data-key="'+k+'"'+(it.done?' checked':'')+'>'+
+    '<input type="checkbox" id="'+id+'" data-c="tg" data-key="'+k+'" aria-label="'+esc(it.text)+' 완료"'+(it.done?' checked':'')+'>'+
     (r?songTag(r):'')+
-    '<label class="tx" for="'+id+'">'+esc(it.text)+'</label>'+
+    '<span class="tx" role="button" tabindex="0" data-a="tedit" data-key="'+k+'" title="눌러서 고치기">'+esc(it.text)+'</span>'+
     (overdue&&it.date?'<span class="tag">'+esc(fmtShort(it.date))+'</span>':'')+
     '<span class="acts">'+(ui.deferKey===it.key?
       '<span class="dpop"><button class="chipbtn" data-a="deferto" data-key="'+k+'" data-n="1">내일</button><button class="chipbtn" data-a="deferto" data-key="'+k+'" data-n="2">모레</button><button class="chipbtn" data-a="deferto" data-key="'+k+'" data-n="7">다음 주</button><input class="dfi" type="text" autocomplete="off" data-enter="deferdate" data-key="'+k+'" data-ex="12/3" placeholder="날짜 적기 12/3" aria-label="옮길 날짜. 12/3 처럼 적고 Enter"><button class="ibtn" data-a="deferopen" data-key="'+k+'" aria-label="닫기">×</button></span>':
@@ -1925,7 +1935,7 @@ function calHtml(sd){
     h+='<div class="wk"><div class="g7">'+cells+'</div><div class="bars">'+bars+'</div></div>';
     d+=7;
   }
-  h+='<div class="calfoot"><div class="legend" aria-label="표시 설명"><span><i class="lg lgbar"></i>곡 작업 기간</span><span><i class="lg lgdue">'+FLAG+'</i>제출 · 마감</span><span><i class="lg lgdue">'+STARS+'</i>공연일</span><span><i class="lg lgtc">할 일 2</i>그날 남은 할 일</span><span class="lghint">날짜를 끌면 곡 일정을 넣을 수 있어요</span></div>'+
+  h+='<div class="calfoot"><div class="legend" aria-label="표시 설명"><span><i class="lg lgbar"></i>곡 작업 기간</span><span><i class="lg lgdue">'+FLAG+'</i>제출 · 마감</span><span><i class="lg lgdue lgshow">'+STARS+'</i>공연일</span><span><i class="lg lgtc">할 일 2</i>그날 남은 할 일</span><span class="lghint">날짜를 끌면 곡 일정을 넣을 수 있어요</span></div>'+
     (free.length?'<div class="unsched"><h3>일정 없는 곡 <span class="cnt">'+free.length+'</span></h3><div class="uchips">'+free.map(function(r){return '<button class="chipbtn" data-a="sched" data-sid="'+esc(r.s.id)+'" style="'+chipStyle(r.s)+'" title="눌러서 일정 넣기">'+esc(songName(r))+'</button>';}).join('')+'</div></div>':'')+'</div></section>';
   return h;
 }
@@ -2898,6 +2908,28 @@ document.addEventListener('click',function(e){
 },true);
 window.addEventListener('scroll',hideTip,true);window.addEventListener('hashchange',hideTip);window.addEventListener('resize',hideTip);
 (function(){var base=draw;draw=function(){base();if(tipFor&&!document.contains(tipFor))hideTip();};})();
+
+/* ---------- fix a to-do in place: press its text, type, Enter (or click away) to keep, Esc to drop ---------- */
+A.tedit=function(d,el){
+  var o=byKey(d.key);if(!o||!el||el.tagName==='INPUT')return;
+  var obj=o.todo||o.b,old=obj.text||'',inp=document.createElement('input'),done=false;
+  inp.type='text';inp.className='txe';inp.value=old;inp.setAttribute('aria-label','할 일 고치기');inp.autocomplete='off';
+  el.replaceWith(inp);inp.focus();try{inp.setSelectionRange(old.length,old.length);}catch(e){}
+  function fin(save){
+    if(done)return;done=true;var v=inp.value.trim();
+    if(save&&v&&v!==old){obj.text=v;if(obj.html!=null)delete obj.html;touch();}else draw();
+  }
+  inp.addEventListener('keydown',function(e){
+    if(e.key==='Enter'){if(e.isComposing||e.keyCode===229)return;e.preventDefault();fin(true);}
+    else if(e.key==='Escape'){e.preventDefault();fin(false);}
+    e.stopPropagation();
+  });
+  inp.addEventListener('blur',function(){fin(true);});
+};
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter'&&e.key!==' ')return;var el=e.target;
+  if(el&&el.matches&&el.matches('span.tx[data-a=tedit]')){e.preventDefault();A.tedit(el.dataset,el);}
+});
 /* ---------- boot ---------- */
 try{var raw=localStorage.getItem(LS);if(raw)loadObj(JSON.parse(raw));}catch(e){}
 ui.sel=today();ui.month=today().slice(0,7);
